@@ -3,5 +3,5 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 COPY . .
-# MCP работает через стандартный ввод-вывод (stdio)
+EXPOSE 8000
 ENTRYPOINT ["python", "server.py"]

@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "telegram-publisher": {
+      "command": "/usr/local/bin/python3.11",
+      "args": [
+        "/Users/mac/Git/MCP telegram bot/server.py"
+      ],
+      "env": {
+        "BOT_TOKEN": "YOUR_BOT_TOKEN_HERE",
+        "CHANNEL_TEST": "-1001234567890",
+        "CHANNEL_MAIN": "-1009876543210"
+      }
+    }
+  }
+}

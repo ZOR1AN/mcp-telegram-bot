@@ -466,25 +466,36 @@ async def delete_post(alias: str, message_id: int) -> dict:
         return {"status": "error", "message": _wrap_error(exc)}
 
 
+def _title_to_alias(title: str) -> str:
+    """Превращает название канала в валидный алиас: 'My News Channel' → 'my_news_channel'."""
+    import re
+    alias = title.lower().strip()
+    alias = re.sub(r"[^\w\s]", "", alias)       # убираем спецсимволы
+    alias = re.sub(r"\s+", "_", alias)           # пробелы → _
+    alias = re.sub(r"[^\x00-\x7f]", "", alias)  # убираем не-ASCII (кириллица и т.д.)
+    alias = re.sub(r"_+", "_", alias).strip("_") # убираем лишние _
+    return alias or "channel"
+
+
 @mcp.tool()
-async def add_channel(alias: str, chat_id: str) -> dict:
+async def add_channel(chat_id: str, alias: str = "") -> dict:
     """
     Добавляет новый канал без перезапуска сервера.
     Сохраняется в channels.json и доступен сразу.
 
     Args:
-        alias: Короткое имя (например 'news', 'ads', 'vip'). Только латиница и _.
         chat_id: ID канала в формате -100XXXXXXXXXX.
-                 Узнать: переслать сообщение из канала боту @userinfobot.
+                 Узнать: переслать любое сообщение из канала боту @userinfobot.
+        alias:   Короткое имя канала (например 'news', 'ads').
+                 Если не указать — берётся автоматически из названия канала.
+                 Только латиница, цифры и _.
     """
-    alias = alias.lower().strip()
     chat_id = chat_id.strip()
 
-    if not alias or not alias.isidentifier():
-        return {"status": "error", "message": "Алиас: только буквы, цифры и '_'"}
     if not chat_id.lstrip("-").isdigit():
         return {"status": "error", "message": "chat_id должен быть числом: -1001234567890"}
 
+    # Подключаемся и получаем название канала
     bot = _get_bot()
     try:
         async with bot:
@@ -493,6 +504,19 @@ async def add_channel(alias: str, chat_id: str) -> dict:
     except Exception as exc:
         return {"status": "error", "message": f"Нет доступа к каналу: {_wrap_error(exc)}. Добавьте бота как администратора."}
 
+    # Определяем алиас
+    if alias:
+        alias = alias.lower().strip()
+        if not alias.isidentifier():
+            return {"status": "error", "message": "Алиас: только буквы, цифры и '_'"}
+    else:
+        alias = _title_to_alias(title)
+        # Если алиас уже занят — добавляем суффикс
+        base, i = alias, 2
+        while alias in CHANNELS and CHANNELS[alias] != chat_id:
+            alias = f"{base}_{i}"
+            i += 1
+
     CHANNELS[alias] = chat_id
     _save_channels_file(CHANNELS)
 
@@ -500,6 +524,7 @@ async def add_channel(alias: str, chat_id: str) -> dict:
         "status": "ok",
         "added": {"alias": alias, "chat_id": chat_id, "title": title},
         "channels": list(CHANNELS.keys()),
+        "hint": f"Канал '{title}' добавлен как '{alias}'. Публикуй через: post_content('{alias}', ...)",
     }
 
 
